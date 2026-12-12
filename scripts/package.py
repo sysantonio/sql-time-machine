@@ -16,5 +16,6 @@ with ZipFile(target, "w", compression=ZIP_DEFLATED) as out:
     for path in ["README.md", "CHANGELOG.md", "RELEASE_NOTES_0.3.0.md", "docs/budgets.md", "examples/before.json", "examples/after.json"]:
         out.write(path)
 digest = sha256(target.read_bytes()).hexdigest()
-target.with_suffix(".zip.sha256").write_text(f"{digest}  {target.name}\n", encoding="ascii")
+# Write identical LF-terminated checksum files on Linux, macOS and Windows.
+target.with_suffix(".zip.sha256").write_bytes(f"{digest}  {target.name}\n".encode("ascii"))
 print(target.name, digest)
