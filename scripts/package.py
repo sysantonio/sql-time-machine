@@ -13,7 +13,7 @@ with ZipFile(target, "w", compression=ZIP_DEFLATED) as out:
     out.write("THIRD_PARTY.txt")
     if Path("LICENSE").exists():
         out.write("LICENSE")
-    for path in ["README.md", "CHANGELOG.md", "RELEASE_NOTES_0.3.0.md", "docs/budgets.md", "examples/before.json", "examples/after.json"]:
+    for path in ["README.md", "CHANGELOG.md", "RELEASE_NOTES_0.4.0.md", "docs/budgets.md", "examples/before.json", "examples/after.json"]:
         out.write(path)
 digest = sha256(target.read_bytes()).hexdigest()
 # Write identical LF-terminated checksum files on Linux, macOS and Windows.

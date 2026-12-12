@@ -1,5 +1,11 @@
 # Changelog
 
+## 0.4.0
+
+- Add bounded, redacted plan-tree evidence for side-by-side browser visualization.
+- Preserve the v1 JSON contract and all v0.3 regression gates.
+- Verify exact native and WebAssembly parity, including tree data.
+
 ## 0.3.0
 
 - Compare scan access across all supplied runs and include frequency evidence.

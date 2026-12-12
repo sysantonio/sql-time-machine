@@ -7,6 +7,7 @@ pub const MAX_PLAN_BYTES: usize = 8 * 1024 * 1024;
 // both Rust f64 arithmetic and JavaScript consumers of the JSON report.
 pub const MAX_BLOCKS: u64 = (1_u64 << 52) - 1;
 const MAX_NODES: usize = 8192;
+const MAX_DISPLAY_NODES: usize = 128;
 
 type Object = Map<String, Value>;
 
@@ -36,6 +37,7 @@ pub struct Sample {
     row_errors: Vec<Value>,
     nodes: usize,
     measured_nodes: usize,
+    display_nodes: Vec<Value>,
 }
 
 fn metric(object: &Object, key: &str) -> Result<Option<f64>, String> {
@@ -101,13 +103,14 @@ pub fn parse(bytes: &[u8]) -> Result<Sample, String> {
         row_errors: Vec::new(),
         nodes: 0,
         measured_nodes: 0,
+        display_nodes: Vec::new(),
     };
-    sample.visit(root)?;
+    sample.visit(root, None)?;
     Ok(sample)
 }
 
 impl Sample {
-    fn visit(&mut self, node: &Object) -> Result<(), String> {
+    fn visit(&mut self, node: &Object, parent: Option<usize>) -> Result<(), String> {
         if self.nodes >= MAX_NODES {
             return Err(format!("plan exceeds {MAX_NODES} nodes"));
         }
@@ -131,7 +134,21 @@ impl Sample {
         let relation = field(node, "Relation Name");
         let alias = field(node, "Alias").or(relation);
         let schema = field(node, "Schema");
+        let id = self.nodes;
         self.nodes += 1;
+        // Preorder IDs describe structure, never schema or expression text.
+        if id < MAX_DISPLAY_NODES {
+            let mut label = json!(kind);
+            hide_custom_kind(&mut label);
+            self.display_nodes.push(json!({
+                "id": id,
+                "parent": parent,
+                "kind": label,
+                "loops": loops,
+                "estimated_rows": estimate,
+                "actual_rows": actual,
+            }));
+        }
 
         // Require evidence that the scan actually ran. Unused branches are common.
         if let (Some(table), Some(name), Some(n)) = (relation, alias, loops) {
@@ -176,7 +193,7 @@ impl Sample {
 
         if let Some(children) = node.get("Plans") {
             for child in children.as_array().ok_or("Plans must be an array")? {
-                self.visit(child.as_object().ok_or("invalid child plan")?)?;
+                self.visit(child.as_object().ok_or("invalid child plan")?, Some(id))?;
             }
         }
         Ok(())
@@ -198,6 +215,8 @@ impl Sample {
             "nodes": self.nodes,
             "nodes_with_row_metrics": self.measured_nodes,
             "row_errors": self.row_errors,
+            "tree": self.display_nodes,
+            "tree_truncated": self.nodes > MAX_DISPLAY_NODES,
         });
         if redact {
             hide_custom_kind(&mut evidence["root"]);
