@@ -114,3 +114,5 @@ total and 8,192 plan nodes per sample. Deep nesting also depends on the JSON
 parser's depth limit. Block counts and allowances are nonnegative integers
 up to 4,503,599,627,370,495, preserving exact half-block medians in JSON
 consumers using double precision.
+
+Since v0.3, the CLI requires a distinct canonical path for each supplied plan, across both groups. Reusing the same file is incomplete (exit 2), not an additional measurement. This does not prove independence of copied files or equivalent workloads, and the library/WASM API does not enforce filesystem identity.

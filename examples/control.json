@@ -1,0 +1,14 @@
+[
+  {
+    "Plan": {
+      "Node Type": "Result",
+      "Plan Rows": 1,
+      "Actual Rows": 1,
+      "Actual Loops": 1,
+      "Shared Read Blocks": 0,
+      "Shared Hit Blocks": 0,
+      "Temp Written Blocks": 0
+    },
+    "Execution Time": 0.01
+  }
+]

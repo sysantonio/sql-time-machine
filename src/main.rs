@@ -6,13 +6,14 @@ use std::env;
 use std::ffi::OsString;
 use std::fs::{self, File};
 use std::io::{self, Read, Write};
+use std::path::PathBuf;
 use std::process::ExitCode;
 use std::str::FromStr;
 
 const HELP: &str = "sql-time-machine --before FILE --after FILE [options]
 
 Compare PostgreSQL EXPLAIN (ANALYZE, BUFFERS, FORMAT JSON) files offline.
-Repeat --before and --after for independent sample medians.
+Repeat --before and --after with distinct files for independent sample medians.
 
   --max-percent N               Relative slowdown allowance (default 20)
   --min-ms N                    Absolute slowdown allowance (default 5)
@@ -33,11 +34,18 @@ fn read_samples(
     paths: &[OsString],
     side: &str,
     remaining: &mut usize,
+    distinct: &mut BTreeSet<PathBuf>,
 ) -> Result<Vec<plan::Sample>, String> {
     let mut samples = Vec::with_capacity(paths.len());
     for (index, path) in paths.iter().enumerate() {
         let label = format!("{side} sample {}", index + 1);
-        let meta = fs::metadata(path).map_err(|e| format!("{label}: {e}"))?;
+        let canonical = fs::canonicalize(path).map_err(|e| format!("{label}: {e}"))?;
+        if !distinct.insert(canonical.clone()) {
+            return Err(format!(
+                "{label}: repeated plan file; capture independent runs"
+            ));
+        }
+        let meta = fs::metadata(&canonical).map_err(|e| format!("{label}: {e}"))?;
         if !meta.is_file() {
             return Err(format!("{label}: expected a regular plan file"));
         }
@@ -47,7 +55,7 @@ fn read_samples(
         }
         // Bound the actual read too. A capture can still be growing.
         let mut bytes = Vec::new();
-        File::open(path)
+        File::open(&canonical)
             .and_then(|file| file.take(limit as u64 + 1).read_to_end(&mut bytes))
             .map_err(|e| format!("{label}: {e}"))?;
         if bytes.len() > limit {
@@ -119,8 +127,9 @@ fn run() -> Result<bool, String> {
         return Err(format!("at most {MAX_SAMPLES} samples per side"));
     }
     let mut remaining = MAX_TOTAL_BYTES;
-    let before = read_samples(&before, "before", &mut remaining)?;
-    let after = read_samples(&after, "after", &mut remaining)?;
+    let mut distinct = BTreeSet::new();
+    let before = read_samples(&before, "before", &mut remaining, &mut distinct)?;
+    let after = read_samples(&after, "after", &mut remaining, &mut distinct)?;
     let report = compare(&before, &after, &budget)?;
     let text = if json {
         report.to_string()

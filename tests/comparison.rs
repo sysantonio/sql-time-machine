@@ -169,17 +169,44 @@ fn binary_distinguishes_regression_from_invalid_input() {
 }
 
 #[test]
-fn binary_accepts_repeated_paths_and_human_report() {
+fn binary_accepts_distinct_paths_and_human_report() {
     let passing = cli(&[
         "--before",
         "examples/after.json",
         "--before",
-        "examples/after.json",
-        "--after",
         "examples/before.json",
+        "--after",
+        "examples/control.json",
     ]);
     assert!(passing.status.success());
     let text = String::from_utf8(passing.stdout).unwrap();
     assert!(text.contains("PASS"));
     assert!(text.contains("2 sample(s)"));
+}
+
+#[test]
+fn binary_rejects_reused_files_even_across_cohorts() {
+    for paths in [
+        [
+            "--before",
+            "examples/before.json",
+            "--before",
+            "examples/./before.json",
+            "--after",
+            "examples/after.json",
+        ],
+        [
+            "--before",
+            "examples/before.json",
+            "--after",
+            "examples/after.json",
+            "--after",
+            "examples/before.json",
+        ],
+    ] {
+        let result = cli(&paths);
+        assert_eq!(result.status.code(), Some(2));
+        assert!(result.stdout.is_empty());
+        assert!(String::from_utf8_lossy(&result.stderr).contains("repeated plan file"));
+    }
 }
