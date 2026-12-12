@@ -1,0 +1,53 @@
+name: Query regression checks
+on: [push, pull_request]
+permissions:
+  contents: read
+jobs:
+  test:
+    runs-on: ubuntu-latest
+    timeout-minutes: 8
+    services:
+      postgres:
+        image: postgres:16
+        env:
+          POSTGRES_PASSWORD: ci-only
+        ports:
+          - 5432/tcp
+        options: >-
+          --health-cmd "pg_isready -U postgres"
+          --health-interval 3s --health-timeout 3s --health-retries 15
+    steps:
+      - uses: actions/checkout@v7
+        with:
+          persist-credentials: false
+      - run: rustup default stable
+      - name: Check dependency resolution and source formatting
+        run: |
+          cargo generate-lockfile
+          cargo fmt --all
+          echo "LOCKFILE=$(base64 -w0 Cargo.lock)"
+          echo "FORMATTING=$(git diff -- '*.rs' | base64 -w0)"
+      - run: cargo test --locked
+      - name: Compare actual PostgreSQL plans, independent of runner timing
+        env:
+          PGHOST: 127.0.0.1
+          PGPORT: ${{ job.services.postgres.ports[5432] }}
+          PGUSER: postgres
+          PGPASSWORD: ci-only
+        run: |
+          psql -Xv ON_ERROR_STOP=1 <<'SQL'
+          CREATE TABLE orders (id int, note text);
+          INSERT INTO orders SELECT i, repeat('x', 70) FROM generate_series(1, 40000) i;
+          CREATE INDEX orders_by_id ON orders (id);
+          ANALYZE orders;
+          SQL
+          explain='EXPLAIN (ANALYZE, BUFFERS, FORMAT JSON) SELECT note FROM orders WHERE id = 178;'
+          psql -XAtv ON_ERROR_STOP=1 -c "$explain" > "$RUNNER_TEMP/with.json"
+          psql -Xv ON_ERROR_STOP=1 -c 'DROP INDEX orders_by_id'
+          psql -XAtv ON_ERROR_STOP=1 -c "$explain" > "$RUNNER_TEMP/without.json"
+          result=0
+          cargo run --locked -- --before "$RUNNER_TEMP/with.json" --after "$RUNNER_TEMP/without.json" \
+            --min-ms 60000 --fail-on-scan --json > "$RUNNER_TEMP/report.json" || result=$?
+          cat "$RUNNER_TEMP/report.json"
+          test "$result" -eq 1
+          jq -e '.failed and (.scan_changes[0].relation == "orders")' "$RUNNER_TEMP/report.json"
