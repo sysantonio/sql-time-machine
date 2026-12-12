@@ -47,7 +47,11 @@ fn group(samples: &[Sample]) -> Result<Group<'_>, String> {
         "representative_input": index + 1,
         "plan": sample.evidence(),
     });
-    Ok(Group { median, sample, summary })
+    Ok(Group {
+        median,
+        sample,
+        summary,
+    })
 }
 
 /// Compare independent groups. Each time is the statement's Execution Time.
@@ -62,7 +66,9 @@ pub fn compare(before: &[Sample], after: &[Sample], budget: &Budget) -> Result<V
     let after = group(after)?;
     let delta = after.median - before.median;
     let percent = (before.median > 0.0).then(|| (delta / before.median) * 100.0);
-    let threshold = budget.min_ms.max(before.median * (budget.max_percent / 100.0));
+    let threshold = budget
+        .min_ms
+        .max(before.median * (budget.max_percent / 100.0));
     let timing_failed = after.median > before.median + threshold;
     let scans = before.sample.scan_changes(after.sample);
     let failed = timing_failed || (budget.fail_on_scan && !scans.is_empty());

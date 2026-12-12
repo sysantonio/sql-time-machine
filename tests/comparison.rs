@@ -1,5 +1,9 @@
 use serde_json::{json, Value};
-use sql_time_machine::{compare, plan::{parse, Sample}, Budget};
+use sql_time_machine::{
+    compare,
+    plan::{parse, Sample},
+    Budget,
+};
 use std::process::{Command, Output};
 
 const BEFORE: &[u8] = include_bytes!("../examples/before.json");
@@ -24,7 +28,8 @@ fn detects_access_change_across_extra_sort_without_summing_child_buffers() {
         &[parse(BEFORE).unwrap()],
         &[parse(AFTER).unwrap()],
         &Budget::default(),
-    ).unwrap();
+    )
+    .unwrap();
     assert_eq!(report["delta_ms"], 81.5);
     assert_eq!(report["delta_percent"], 2037.5);
     assert_eq!(report["failed"], true);
@@ -108,7 +113,10 @@ fn scan_change_can_fail_independently_of_time() {
     let after = [sample(3.0, scan("Seq Scan", "e", 1))];
     let default = Budget::default();
     assert_eq!(compare(&before, &after, &default).unwrap()["failed"], false);
-    let strict = Budget { fail_on_scan: true, ..default };
+    let strict = Budget {
+        fail_on_scan: true,
+        ..default
+    };
     let report = compare(&before, &after, &strict).unwrap();
     assert_eq!(report["timing_failed"], false);
     assert_eq!(report["failed"], true);
@@ -128,7 +136,10 @@ fn rejects_ambiguous_or_unmeasured_plans_and_invalid_budgets() {
         assert!(parse(invalid.as_bytes()).is_err());
     }
     assert!(compare(&[], &[timed(2.0)], &Budget::default()).is_err());
-    let bad = Budget { min_ms: f64::NAN, ..Budget::default() };
+    let bad = Budget {
+        min_ms: f64::NAN,
+        ..Budget::default()
+    };
     assert!(compare(&[timed(1.0)], &[timed(2.0)], &bad).is_err());
 }
 
@@ -142,7 +153,13 @@ fn cli(args: &[&str]) -> Output {
 
 #[test]
 fn binary_distinguishes_regression_from_invalid_input() {
-    let failed = cli(&["--before", "examples/before.json", "--after", "examples/after.json", "--json"]);
+    let failed = cli(&[
+        "--before",
+        "examples/before.json",
+        "--after",
+        "examples/after.json",
+        "--json",
+    ]);
     assert_eq!(failed.status.code(), Some(1));
     let report: Value = serde_json::from_slice(&failed.stdout).unwrap();
     assert_eq!(report["failed"], true);
@@ -154,9 +171,12 @@ fn binary_distinguishes_regression_from_invalid_input() {
 #[test]
 fn binary_accepts_repeated_paths_and_human_report() {
     let passing = cli(&[
-        "--before", "examples/after.json",
-        "--before", "examples/after.json",
-        "--after", "examples/before.json",
+        "--before",
+        "examples/after.json",
+        "--before",
+        "examples/after.json",
+        "--after",
+        "examples/before.json",
     ]);
     assert!(passing.status.success());
     let text = String::from_utf8(passing.stdout).unwrap();

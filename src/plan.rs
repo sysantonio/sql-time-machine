@@ -49,9 +49,8 @@ fn field<'a>(object: &'a Object, key: &str) -> Option<&'a str> {
 }
 
 pub fn parse(bytes: &[u8]) -> Result<Sample, String> {
-    let doc: Value = serde_json::from_slice(bytes).map_err(|e| {
-        format!("invalid JSON at line {}, column {}", e.line(), e.column())
-    })?;
+    let doc: Value = serde_json::from_slice(bytes)
+        .map_err(|e| format!("invalid JSON at line {}, column {}", e.line(), e.column()))?;
     let entry = match &doc {
         Value::Array(items) if items.len() == 1 => &items[0],
         Value::Object(_) => &doc,
@@ -101,7 +100,11 @@ impl Sample {
                 let key = (schema.map(str::to_owned), table.to_owned(), name.to_owned());
                 match kind {
                     "Index Scan" | "Index Only Scan" | "Bitmap Heap Scan" => {
-                        self.scans.entry(key).or_default().indexed.insert(kind.into());
+                        self.scans
+                            .entry(key)
+                            .or_default()
+                            .indexed
+                            .insert(kind.into());
                     }
                     "Seq Scan" | "Parallel Seq Scan" => {
                         self.scans.entry(key).or_default().sequential = true;

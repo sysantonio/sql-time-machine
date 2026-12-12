@@ -48,50 +48,81 @@ fn display(value: &Value) -> String {
 
 fn human(report: &Value) -> String {
     let mut out = String::new();
-    let status = if report["failed"] == true { "FAIL" } else { "PASS" };
-    let percent = report["delta_percent"].as_f64()
+    let status = if report["failed"] == true {
+        "FAIL"
+    } else {
+        "PASS"
+    };
+    let percent = report["delta_percent"]
+        .as_f64()
         .map(|v| format!("{v:+.1}%"))
         .unwrap_or_else(|| "relative change undefined".into());
     writeln!(
-        out, "{status}   {} ms -> {} ms   ({} ms, {percent})",
-        display(&report["before"]["median_ms"]), display(&report["after"]["median_ms"]),
+        out,
+        "{status}   {} ms -> {} ms   ({} ms, {percent})",
+        display(&report["before"]["median_ms"]),
+        display(&report["after"]["median_ms"]),
         display(&report["delta_ms"])
-    ).unwrap();
+    )
+    .unwrap();
     let budget = &report["budget"];
     writeln!(
-        out, "Time budget   > {}% AND > {} ms   |   fail on scan change {}",
+        out,
+        "Time budget   > {}% AND > {} ms   |   fail on scan change {}",
         budget["max_percent"], budget["min_ms"], budget["fail_on_scan"]
-    ).unwrap();
+    )
+    .unwrap();
 
     for side in ["before", "after"] {
         let summary = &report[side];
         let plan = &summary["plan"];
         let buffers = &plan["buffers"];
         writeln!(
-            out, "\n{side}   {} sample(s)   {}..{} ms   |   evidence from #{} ({})",
-            summary["samples"], display(&summary["min_ms"]), display(&summary["max_ms"]),
-            summary["representative_input"], plan["root"]
-        ).unwrap();
+            out,
+            "\n{side}   {} sample(s)   {}..{} ms   |   evidence from #{} ({})",
+            summary["samples"],
+            display(&summary["min_ms"]),
+            display(&summary["max_ms"]),
+            summary["representative_input"],
+            plan["root"]
+        )
+        .unwrap();
         writeln!(
-            out, "  Shared blocks hit/read {}/{}   temp blocks read/written {}/{}",
-            buffers["shared_hit"], buffers["shared_read"], buffers["temp_read"], buffers["temp_written"]
-        ).unwrap();
+            out,
+            "  Shared blocks hit/read {}/{}   temp blocks read/written {}/{}",
+            buffers["shared_hit"],
+            buffers["shared_read"],
+            buffers["temp_read"],
+            buffers["temp_written"]
+        )
+        .unwrap();
         writeln!(
-            out, "  Row estimates checked {}/{} nodes", plan["nodes_with_row_metrics"], plan["nodes"]
-        ).unwrap();
+            out,
+            "  Row estimates checked {}/{} nodes",
+            plan["nodes_with_row_metrics"], plan["nodes"]
+        )
+        .unwrap();
         for error in plan["row_errors"].as_array().unwrap() {
             writeln!(
-                out, "  {} {}   rows/loop estimated {} actual {}   loops {}   q-error {}",
-                error["node"], error["alias"], error["estimated_per_loop"],
-                error["actual_per_loop"], error["loops"], display(&error["q_error"])
-            ).unwrap();
+                out,
+                "  {} {}   rows/loop estimated {} actual {}   loops {}   q-error {}",
+                error["node"],
+                error["alias"],
+                error["estimated_per_loop"],
+                error["actual_per_loop"],
+                error["loops"],
+                display(&error["q_error"])
+            )
+            .unwrap();
         }
     }
     for scan in report["scan_changes"].as_array().unwrap() {
         writeln!(
-            out, "\nCheck access path for {} (alias {})   {} -> {}",
+            out,
+            "\nCheck access path for {} (alias {})   {} -> {}",
             scan["relation"], scan["alias"], scan["before"], scan["after"]
-        ).unwrap();
+        )
+        .unwrap();
     }
     out
 }
@@ -132,7 +163,11 @@ fn run() -> Result<bool, String> {
         &read_samples(&after, "after")?,
         &budget,
     )?;
-    let text = if json { report.to_string() } else { human(&report) };
+    let text = if json {
+        report.to_string()
+    } else {
+        human(&report)
+    };
     emit(&text)?;
     Ok(report["failed"] == true)
 }

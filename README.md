@@ -13,8 +13,8 @@ they are already cached.
 ```sh
 git clone https://github.com/sysantonio/sql-time-machine.git
 cd sql-time-machine
-cargo test
-cargo install --path .
+cargo test --locked
+cargo install --locked --path .
 sql-time-machine --before examples/before.json --after examples/after.json
 ```
 
@@ -34,6 +34,13 @@ Machine matches the executed scans by schema, relation and alias instead.
 The new scan returned **20×** its estimated 160 rows. Check whether an index
 still supports both the filter and the requested ordering, then inspect the
 statistics behind that estimate.
+
+## Verify with a live PostgreSQL instance
+
+The [integration job](.github/workflows/test.yml) creates a disposable table with
+40,000 rows in PostgreSQL 16. It captures the same lookup with and without an
+index, checks the CLI exit code and asserts that the changed relation is
+`orders`. The scan check stays independent of timing noise on the CI runner.
 
 ## Use your own query
 
