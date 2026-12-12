@@ -135,3 +135,7 @@ for assertions on both the JSON and process exit codes.
 The [plan reader](src/plan.rs) extracts evidence and the [comparison
 logic](src/lib.rs) applies the budget. The caller is responsible for pairing
 comparable statements and protecting the files.
+
+## v0.3 candidate: stronger evidence
+
+Scan regression checks use every supplied plan, not just the median-time representative. When the observed baseline uses indexed-only access and any candidate run uses sequential-only access for the same relation and alias, the report includes the number of affected runs. `--fail-on-scan` blocks that regression even if the median time is unchanged. Existing mixed/ sequential baseline access and unexecuted nodes are not new regressions. Use comparable repeated workloads; this is observed evidence, not proof of causation. Duplicate JSON object keys (including escaped equivalents) are rejected. No plan is executed by this tool.

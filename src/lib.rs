@@ -2,6 +2,7 @@
 #[cfg(target_arch = "wasm32")]
 mod browser;
 pub mod plan;
+mod strict_json;
 
 use plan::Sample;
 use serde_json::{json, Value};
@@ -57,11 +58,10 @@ impl Budget {
     }
 }
 
-struct Group<'a> {
+struct Group {
     median: f64,
     reads: Option<f64>,
     writes: Option<f64>,
-    sample: &'a Sample,
     summary: Value,
 }
 
@@ -83,7 +83,7 @@ fn blocks(samples: &[Sample], key: &str) -> Option<f64> {
     Some(median(&mut numbers))
 }
 
-fn group(samples: &[Sample], redact: bool) -> Result<Group<'_>, String> {
+fn group(samples: &[Sample], redact: bool) -> Result<Group, String> {
     let mut times: Vec<_> = samples.iter().map(|s| s.ms).collect();
     if times.iter().any(|t| !t.is_finite() || *t < 0.0) {
         return Err("invalid execution time".into());
@@ -113,7 +113,6 @@ fn group(samples: &[Sample], redact: bool) -> Result<Group<'_>, String> {
         median: center,
         reads,
         writes,
-        sample,
         summary,
     })
 }
@@ -156,6 +155,7 @@ pub fn compare(before: &[Sample], after: &[Sample], budget: &Budget) -> Result<V
     if before.len().min(after.len()) < budget.min_samples {
         reasons.push("insufficient_samples");
     }
+    let scans = plan::compare_scans(before, after, budget.redact);
     let before = group(before, budget.redact)?;
     let after = group(after, budget.redact)?;
     let delta = after.median - before.median;
@@ -185,7 +185,6 @@ pub fn compare(before: &[Sample], after: &[Sample], budget: &Budget) -> Result<V
         "temp_written_increase",
         &mut reasons,
     );
-    let scans = before.sample.report_scans(after.sample, budget.redact);
     if budget.fail_on_scan && !scans.is_empty() {
         reasons.push("scan_change");
     }

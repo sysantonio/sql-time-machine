@@ -19,6 +19,14 @@ struct Access {
     sequential: bool,
 }
 
+#[derive(Default)]
+struct ScanEvidence {
+    indexed_runs: usize,
+    sequential_runs: usize,
+    mixed_runs: usize,
+    indexed: BTreeSet<String>,
+}
+
 pub struct Sample {
     pub ms: f64,
     pub(crate) source_bytes: usize,
@@ -60,7 +68,7 @@ pub fn parse(bytes: &[u8]) -> Result<Sample, String> {
     if bytes.len() > MAX_PLAN_BYTES {
         return Err("plan exceeds 8 MiB".into());
     }
-    let doc: Value = serde_json::from_slice(bytes)
+    let doc = crate::strict_json::parse(bytes)
         .map_err(|e| format!("invalid JSON at line {}, column {}", e.line(), e.column()))?;
     let entry = match &doc {
         Value::Array(items) if items.len() == 1 => &items[0],
@@ -70,6 +78,9 @@ pub fn parse(bytes: &[u8]) -> Result<Sample, String> {
     let entry = entry.as_object().ok_or("expected an EXPLAIN object")?;
     let ms = metric(entry, "Execution Time")?
         .ok_or("missing Execution Time, capture ANALYZE with SUMMARY enabled")?;
+    if ms > 1_000_000_000_000.0 {
+        return Err("Execution Time exceeds supported range".into());
+    }
     let root = entry
         .get("Plan")
         .and_then(Value::as_object)
@@ -205,28 +216,61 @@ impl Sample {
     }
 
     pub(crate) fn report_scans(&self, after: &Sample, redact: bool) -> Vec<Value> {
-        let mut changes = Vec::new();
-        for (key, old) in &self.scans {
-            if old.sequential || old.indexed.is_empty() {
-                continue;
-            }
-            if let Some(new) = after.scans.get(key) {
-                if new.sequential && new.indexed.is_empty() {
-                    let mut change = json!({
-                        "before": old.indexed,
-                        "after": "Seq Scan",
-                    });
-                    if !redact {
-                        change["schema"] = json!(key.0);
-                        change["relation"] = json!(key.1);
-                        change["alias"] = json!(key.2);
-                    }
-                    changes.push(change);
-                }
+        compare_scans(std::slice::from_ref(self), std::slice::from_ref(after), redact)
+    }
+}
+
+fn scan_evidence(samples: &[Sample]) -> BTreeMap<Relation, ScanEvidence> {
+    let mut evidence = BTreeMap::<Relation, ScanEvidence>::new();
+    for sample in samples {
+        for (relation, access) in &sample.scans {
+            let item = evidence.entry(relation.clone()).or_default();
+            item.indexed.extend(access.indexed.iter().cloned());
+            match (access.indexed.is_empty(), access.sequential) {
+                (false, false) => item.indexed_runs += 1,
+                (true, true) => item.sequential_runs += 1,
+                (false, true) => item.mixed_runs += 1,
+                (true, false) => {}
             }
         }
-        changes
     }
+    evidence
+}
+
+// Compare the entire cohort, not just its median-time representative.
+// A baseline with any observed mixed or sequential access is not a new
+// sequential-only regression. Missing/unexecuted relations are not evidence.
+pub(crate) fn compare_scans(before: &[Sample], after: &[Sample], redact: bool) -> Vec<Value> {
+    let old = scan_evidence(before);
+    let new = scan_evidence(after);
+    let mut changes = Vec::new();
+    for (key, baseline) in &old {
+        if baseline.indexed_runs == 0 || baseline.sequential_runs > 0 || baseline.mixed_runs > 0 {
+            continue;
+        }
+        if let Some(candidate) = new.get(key) {
+            if candidate.sequential_runs == 0 {
+                continue;
+            }
+            let mut change = json!({
+                "before": baseline.indexed,
+                "after": "Seq Scan",
+                "before_indexed_runs": baseline.indexed_runs,
+                "before_total_runs": before.len(),
+                "after_indexed_runs": candidate.indexed_runs,
+                "after_sequential_runs": candidate.sequential_runs,
+                "after_mixed_runs": candidate.mixed_runs,
+                "after_total_runs": after.len(),
+            });
+            if !redact {
+                change["schema"] = json!(key.0);
+                change["relation"] = json!(key.1);
+                change["alias"] = json!(key.2);
+            }
+            changes.push(change);
+        }
+    }
+    changes
 }
 
 // Extension-supplied node labels can contain application-specific identifiers.
