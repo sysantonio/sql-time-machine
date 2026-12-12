@@ -1,13 +1,29 @@
 # SQL Time Machine
 
+[![PostgreSQL and cross-platform checks](https://github.com/sysantonio/sql-time-machine/actions/workflows/test.yml/badge.svg)](https://github.com/sysantonio/sql-time-machine/actions/workflows/test.yml)
+
+[Calibration guide](docs/budgets.md) · [Builds](https://github.com/sysantonio/sql-time-machine/actions/workflows/test.yml) · [Migration Guard](https://github.com/sysantonio/migration-guard)
+
 **Catch a slow PostgreSQL query before merging a change.** Compare saved
 `EXPLAIN ANALYZE` plans, set a latency budget and see which tables changed
 access paths. The Rust CLI runs offline. It reads local JSON files and needs
 no database credentials.
 
+## Decide when a change should block a release
+
+In addition to median time, version 0.2 checks the **number of measurements**, **shared blocks read** and **temporary blocks written**. Set a limit only when you have a reason to enforce it. If a required counter is missing, the report explains why the comparison cannot pass. Use `--redact` to remove schema, table and alias names from the output.
+
+| Task | Where to start |
+| --- | --- |
+| Tune limits against normal variation | [Calibrate on repeated captures](docs/budgets.md#calibrate-with-repeated-runs) |
+| Gate a database change in CI | [Reason codes and exit status](docs/budgets.md#consume-reports-in-ci) |
+| Review a change alongside its SQL | [Companion migration checks](https://github.com/sysantonio/migration-guard) |
+
 ## Try a regression
 
-Use stable Rust and Cargo. The first build fetches the dependencies unless
+Prebuilt ZIP archives are produced for Linux x86-64, Windows x86-64 and macOS on Apple silicon. Each archive contains the executable, the sample plans and documentation. Verify its SHA-256 against the companion checksum before extracting. The binaries are unsigned.
+
+To build locally, use stable Rust and Cargo. The first build fetches the dependencies unless
 they are already cached.
 
 ```sh
@@ -69,7 +85,7 @@ sql-time-machine \
 Each file must contain one JSON plan, either PostgreSQL's single-element
 array or the enclosed object. The root `Plan`, node types and statement
 `Execution Time` are required. Keep raw plans private. They can contain
-literal values. Reports omit predicates and SQL text but retain identifiers.
+literal values. By default the report retains identifiers. Use `--redact` before sharing and review remaining operational metrics.
 
 ## Set a CI budget
 
@@ -86,7 +102,7 @@ may be faster, especially when retrieving much of a table.
 | Exit | Meaning | Output |
 | --- | --- | --- |
 | 0 | Within budget | Report on stdout |
-| 1 | Timing or scan policy failed | Report on stdout |
+| 1 | A budget failed or required evidence was unavailable | Report on stdout |
 | 2 | Invalid arguments, invalid plan or I/O failure | Diagnostic on stderr |
 
 With `--json`, inspect `failed`, `timing_failed`, `delta_ms`, `delta_percent`

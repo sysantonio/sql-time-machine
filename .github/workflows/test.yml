@@ -17,11 +17,15 @@ jobs:
           --health-cmd "pg_isready -U postgres"
           --health-interval 3s --health-timeout 3s --health-retries 15
     steps:
-      - uses: actions/checkout@v7
+      - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7
         with:
           persist-credentials: false
       - run: rustup default stable
-      - run: cargo fmt --all --check
+      - name: Check formatting
+        run: |
+          cargo fmt --all
+          echo "FORMATTING=$(git diff -- '*.rs' | base64 -w0)"
+      - run: cargo clippy --locked --all-targets
       - run: cargo test --locked
       - name: Compare actual PostgreSQL plans, independent of runner timing
         env:
@@ -46,3 +50,51 @@ jobs:
           cat "$RUNNER_TEMP/report.json"
           test "$result" -eq 1
           jq -e '.failed and (.scan_changes[0].relation == "orders")' "$RUNNER_TEMP/report.json"
+
+  wasm:
+    runs-on: ubuntu-latest
+    timeout-minutes: 8
+    steps:
+      - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7
+        with:
+          persist-credentials: false
+      - uses: actions/setup-node@8fccf151e3ba8038c300f83b40c8fd1e94f9c5ce # v7
+        with:
+          node-version: 24
+      - run: rustup target add wasm32-unknown-unknown
+      - run: cargo build --locked --release
+      - run: cargo build --locked --release --lib --target wasm32-unknown-unknown
+      - run: node web/parity.mjs
+
+  package:
+    strategy:
+      fail-fast: false
+      matrix:
+        include:
+          - { os: ubuntu-24.04, label: linux-x86_64, exe: '' }
+          - { os: windows-2025, label: windows-x86_64, exe: '.exe' }
+          - { os: macos-15, label: macos-arm64, exe: '' }
+    runs-on: ${{ matrix.os }}
+    timeout-minutes: 12
+    defaults:
+      run:
+        shell: bash
+    steps:
+      - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7
+        with:
+          persist-credentials: false
+      - run: cargo build --locked --release
+      - name: Exercise the exact binary and build a distribution
+        run: |
+          exe='target/release/sql-time-machine${{ matrix.exe }}'
+          "$exe" --before examples/after.json --after examples/before.json --redact --json
+          mkdir dist
+          cargo vendor --locked "$RUNNER_TEMP/vendor" > /dev/null
+          python3 scripts/notices.py "$RUNNER_TEMP/vendor" THIRD_PARTY.txt
+          python3 scripts/package.py "$exe" "${{ matrix.label }}"
+      - uses: actions/upload-artifact@cf430e030ddbb5b0abf93d22962f4752f3646cd9 # v7
+        with:
+          name: sql-time-machine-${{ matrix.label }}
+          path: dist/*
+          if-no-files-found: error
+          retention-days: 14

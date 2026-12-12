@@ -2,6 +2,12 @@
 use serde_json::{json, Map, Value};
 use std::collections::{BTreeMap, BTreeSet};
 
+pub const MAX_PLAN_BYTES: usize = 8 * 1024 * 1024;
+// Even sample counts can produce half blocks. Keep every half-integer exact in
+// both Rust f64 arithmetic and JavaScript consumers of the JSON report.
+pub const MAX_BLOCKS: u64 = (1_u64 << 52) - 1;
+const MAX_NODES: usize = 8192;
+
 type Object = Map<String, Value>;
 
 // Schema can be absent in non-VERBOSE output. Alias distinguishes self-joins.
@@ -15,6 +21,7 @@ struct Access {
 
 pub struct Sample {
     pub ms: f64,
+    pub(crate) source_bytes: usize,
     root: String,
     buffers: Value,
     scans: BTreeMap<Relation, Access>,
@@ -39,8 +46,9 @@ fn count(object: &Object, key: &str) -> Result<Option<u64>, String> {
         None | Some(Value::Null) => Ok(None),
         Some(value) => value
             .as_u64()
+            .filter(|value| *value <= MAX_BLOCKS)
             .map(Some)
-            .ok_or_else(|| format!("expected a nonnegative integer for {key}")),
+            .ok_or_else(|| format!("expected an integer from 0 to {MAX_BLOCKS} for {key}")),
     }
 }
 
@@ -49,6 +57,9 @@ fn field<'a>(object: &'a Object, key: &str) -> Option<&'a str> {
 }
 
 pub fn parse(bytes: &[u8]) -> Result<Sample, String> {
+    if bytes.len() > MAX_PLAN_BYTES {
+        return Err("plan exceeds 8 MiB".into());
+    }
     let doc: Value = serde_json::from_slice(bytes)
         .map_err(|e| format!("invalid JSON at line {}, column {}", e.line(), e.column()))?;
     let entry = match &doc {
@@ -67,6 +78,7 @@ pub fn parse(bytes: &[u8]) -> Result<Sample, String> {
     // Parent counters already include their children. Summing them double counts.
     let mut sample = Sample {
         ms,
+        source_bytes: bytes.len(),
         root: field(root, "Node Type").ok_or("missing Node Type")?.into(),
         buffers: json!({
             "shared_hit": count(root, "Shared Hit Blocks")?,
@@ -85,8 +97,24 @@ pub fn parse(bytes: &[u8]) -> Result<Sample, String> {
 
 impl Sample {
     fn visit(&mut self, node: &Object) -> Result<(), String> {
+        if self.nodes >= MAX_NODES {
+            return Err(format!("plan exceeds {MAX_NODES} nodes"));
+        }
         let kind = field(node, "Node Type").ok_or("missing Node Type")?;
+        if kind.trim().is_empty() || kind.len() > 256 || kind.chars().any(char::is_control) {
+            return Err("invalid Node Type".into());
+        }
+        for key in ["Relation Name", "Alias", "Schema"] {
+            if let Some(raw) = node.get(key) {
+                if !matches!(raw.as_str(), Some(s) if !s.is_empty() && s.len() <= 1024) {
+                    return Err(format!("invalid {key}"));
+                }
+            }
+        }
         let loops = metric(node, "Actual Loops")?;
+        if loops.is_some_and(|n| n.fract() != 0.0) {
+            return Err("Actual Loops must be an integer".into());
+        }
         let estimate = metric(node, "Plan Rows")?;
         let actual = metric(node, "Actual Rows")?;
         let relation = field(node, "Relation Name");
@@ -143,18 +171,40 @@ impl Sample {
         Ok(())
     }
 
+    pub(crate) fn blocks(&self, key: &str) -> Option<u64> {
+        self.buffers.get(key)?.as_u64()
+    }
+
     pub fn evidence(&self) -> Value {
-        json!({
+        self.report_evidence(false)
+    }
+
+    pub(crate) fn report_evidence(&self, redact: bool) -> Value {
+        let mut evidence = json!({
             "execution_ms": self.ms,
             "root": self.root,
             "buffers": self.buffers,
             "nodes": self.nodes,
             "nodes_with_row_metrics": self.measured_nodes,
             "row_errors": self.row_errors,
-        })
+        });
+        if redact {
+            hide_custom_kind(&mut evidence["root"]);
+            for row in evidence["row_errors"].as_array_mut().unwrap() {
+                let fields = row.as_object_mut().unwrap();
+                fields.remove("relation");
+                fields.remove("alias");
+                hide_custom_kind(&mut row["node"]);
+            }
+        }
+        evidence
     }
 
     pub fn scan_changes(&self, after: &Sample) -> Vec<Value> {
+        self.report_scans(after, false)
+    }
+
+    pub(crate) fn report_scans(&self, after: &Sample, redact: bool) -> Vec<Value> {
         let mut changes = Vec::new();
         for (key, old) in &self.scans {
             if old.sequential || old.indexed.is_empty() {
@@ -162,16 +212,37 @@ impl Sample {
             }
             if let Some(new) = after.scans.get(key) {
                 if new.sequential && new.indexed.is_empty() {
-                    changes.push(json!({
-                        "schema": key.0,
-                        "relation": key.1,
-                        "alias": key.2,
+                    let mut change = json!({
                         "before": old.indexed,
                         "after": "Seq Scan",
-                    }));
+                    });
+                    if !redact {
+                        change["schema"] = json!(key.0);
+                        change["relation"] = json!(key.1);
+                        change["alias"] = json!(key.2);
+                    }
+                    changes.push(change);
                 }
             }
         }
         changes
+    }
+}
+
+// Extension-supplied node labels can contain application-specific identifiers.
+// Redacted reports only propagate known PostgreSQL operation names.
+fn hide_custom_kind(value: &mut Value) {
+    const KINDS: &[&str] = &[
+        "Aggregate", "Append", "Bitmap Heap Scan", "Bitmap Index Scan", "BitmapAnd",
+        "BitmapOr", "CTE Scan", "Custom Scan", "Foreign Scan", "Function Scan", "Gather",
+        "Gather Merge", "Group", "Hash", "Hash Join", "Incremental Sort", "Index Only Scan",
+        "Index Scan", "Limit", "LockRows", "Materialize", "Memoize", "Merge Append",
+        "Merge Join", "ModifyTable", "Named Tuplestore Scan", "Nested Loop", "Parallel Seq Scan",
+        "ProjectSet", "Recursive Union", "Result", "Sample Scan", "Seq Scan", "SetOp",
+        "Sort", "Subquery Scan", "Table Function Scan", "Tid Range Scan", "Tid Scan",
+        "Unique", "Values Scan", "WindowAgg", "WorkTable Scan",
+    ];
+    if !KINDS.contains(&value.as_str().unwrap_or_default()) {
+        *value = Value::String("Other".into());
     }
 }

@@ -1,0 +1,52 @@
+name: Versioned binaries
+on:
+  release:
+    types: [published]
+permissions:
+  contents: read
+jobs:
+  verify:
+    if: github.event.release.tag_name == 'v0.2.0'
+    runs-on: ubuntu-latest
+    timeout-minutes: 5
+    permissions:
+      actions: read
+      contents: read
+    outputs:
+      run: ${{ steps.match.outputs.run }}
+    steps:
+      - name: Require a green build of this exact revision
+        id: match
+        env:
+          GH_TOKEN: ${{ github.token }}
+        run: |
+          run=$(gh api --method GET "repos/$GITHUB_REPOSITORY/actions/workflows/test.yml/runs" \
+            -f head_sha="$GITHUB_SHA" -f branch=main -f event=push -f status=success \
+            --jq '.workflow_runs[0].id // empty')
+          test -n "$run"
+          echo "run=$run" >> "$GITHUB_OUTPUT"
+  distribute:
+    needs: verify
+    runs-on: ubuntu-latest
+    timeout-minutes: 5
+    permissions:
+      contents: write
+      actions: read
+    steps:
+      - uses: actions/download-artifact@9000827ccba6bdab643e8b6fd33ac0654aef8333 # v8
+        with:
+          github-token: ${{ github.token }}
+          run-id: ${{ needs.verify.outputs.run }}
+          pattern: sql-time-machine-*
+          merge-multiple: true
+          path: dist
+      - name: Publish verified archives with checksums
+        working-directory: dist
+        env:
+          GH_TOKEN: ${{ github.token }}
+        run: |
+          set -eu
+          for platform in linux-x86_64 windows-x86_64 macos-arm64; do
+            sha256sum -c "sql-time-machine-0.2.0-$platform.zip.sha256"
+          done
+          gh release upload v0.2.0 *.zip *.sha256 --repo "$GITHUB_REPOSITORY"
