@@ -151,3 +151,7 @@ The JSON report includes `before.plan.tree` and `after.plan.tree`: up to 128 pre
 ## v0.5 recommendations
 
 Reports include `recommendations` with stable codes, priority and fixed investigation guidance. They are derived from measured access changes, budget failures, sample counts, representative row-estimation errors and observed p95. The p95 is nearest-rank; tail advice requires at least 20 samples per side and does not change the median-based gate. Advice is not a generated SQL fix or evidence of causation. Validate any change in an isolated rehearsal. The redacted fields can be used by a coding agent without revealing raw plan expressions.
+
+### v0.5.1 validation candidate
+
+`cargo run --locked --release --example benchmark` measures parsing and comparison of 512 generated plans (65,536 nodes). CI also records peak RSS. The combined node cap is enforced by the library and during native ingestion; a larger cohort returns an error, not PASS. More than 8,192 distinct scan changes are likewise incomplete. WASM rejects duplicate/unknown request keys and out-of-range minimum sample counts. Measurements are hardware-dependent and not production guarantees.

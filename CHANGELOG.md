@@ -1,5 +1,11 @@
 # Changelog
 
+## 0.5.1 (validation candidate)
+
+- Bound total analyzed nodes and distinct scan-change evidence; never truncate into a passing gate.
+- Validate mutable library timing values and strict browser request envelopes.
+- Add reproducible stress benchmark and regression tests.
+
 ## 0.5.0
 
 - Add nearest-rank p95 and evidence-based, redacted investigation recommendations.

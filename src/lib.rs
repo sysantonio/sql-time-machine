@@ -10,6 +10,8 @@ use serde_json::{json, Value};
 
 pub const MAX_SAMPLES: usize = 256;
 pub const MAX_TOTAL_BYTES: usize = 64 * 1024 * 1024;
+pub const MAX_TOTAL_NODES: usize = 65_536;
+pub const MAX_SCAN_CHANGES: usize = 8192;
 
 #[derive(Clone, Copy, Debug)]
 pub struct Budget {
@@ -86,7 +88,10 @@ fn blocks(samples: &[Sample], key: &str) -> Option<f64> {
 
 fn group(samples: &[Sample], redact: bool) -> Result<Group, String> {
     let mut times: Vec<_> = samples.iter().map(|s| s.ms).collect();
-    if times.iter().any(|t| !t.is_finite() || *t < 0.0) {
+    if times
+        .iter()
+        .any(|t| !t.is_finite() || *t < 0.0 || *t > 1_000_000_000_000.0)
+    {
         return Err("invalid execution time".into());
     }
     let center = median(&mut times);
@@ -153,11 +158,19 @@ pub fn compare(before: &[Sample], after: &[Sample], budget: &Budget) -> Result<V
         return Err("combined plans exceed 64 MiB".into());
     }
 
+    let nodes: usize = before.iter().chain(after).map(Sample::node_count).sum();
+    if nodes > MAX_TOTAL_NODES {
+        return Err("combined plans exceed 65,536 nodes".into());
+    }
+
     let mut reasons = Vec::new();
     if before.len().min(after.len()) < budget.min_samples {
         reasons.push("insufficient_samples");
     }
     let scans = plan::compare_scans(before, after, budget.redact);
+    if scans.len() > MAX_SCAN_CHANGES {
+        return Err("combined plans exceed 8,192 distinct scan changes".into());
+    }
     let before = group(before, budget.redact)?;
     let after = group(after, budget.redact)?;
     let delta = after.median - before.median;

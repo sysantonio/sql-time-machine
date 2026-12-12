@@ -25,7 +25,14 @@ fn samples(body: &Value, side: &str) -> Result<Vec<plan::Sample>, String> {
 }
 
 fn evaluate(raw: &[u8]) -> Result<Value, String> {
-    let v: Value = serde_json::from_slice(raw).map_err(|_| "invalid request")?;
+    let v = crate::strict_json::parse(raw).map_err(|_| "invalid request")?;
+    let object = v.as_object().ok_or("expected a request object")?;
+    const FIELDS: &[&str] = &[
+        "before", "after", "max_percent", "min_ms", "reads", "writes", "minimum", "scan",
+    ];
+    if object.keys().any(|k| !FIELDS.contains(&k.as_str())) {
+        return Err("unknown request field".into());
+    }
     let blocks = |k: &str| match &v[k] {
         Value::Null => Ok(None),
         n => n.as_u64().map(Some).ok_or("invalid block limit"),
@@ -38,6 +45,7 @@ fn evaluate(raw: &[u8]) -> Result<Value, String> {
         min_samples: v["minimum"]
             .as_u64()
             .and_then(|n| usize::try_from(n).ok())
+            .filter(|n| (1..=30).contains(n))
             .ok_or("invalid sample count")?,
         fail_on_scan: v["scan"].as_bool().ok_or("invalid scan policy")?,
         redact: true,

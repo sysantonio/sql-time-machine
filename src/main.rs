@@ -1,6 +1,6 @@
 mod report;
 
-use sql_time_machine::{compare, plan, Budget, MAX_SAMPLES, MAX_TOTAL_BYTES};
+use sql_time_machine::{compare, plan, Budget, MAX_SAMPLES, MAX_TOTAL_BYTES, MAX_TOTAL_NODES};
 use std::collections::BTreeSet;
 use std::env;
 use std::ffi::OsString;
@@ -35,6 +35,7 @@ fn read_samples(
     side: &str,
     remaining: &mut usize,
     distinct: &mut BTreeSet<PathBuf>,
+    remaining_nodes: &mut usize,
 ) -> Result<Vec<plan::Sample>, String> {
     let mut samples = Vec::with_capacity(paths.len());
     for (index, path) in paths.iter().enumerate() {
@@ -62,7 +63,11 @@ fn read_samples(
             return Err(format!("{label}: plan exceeds the remaining input limit"));
         }
         *remaining -= bytes.len();
-        samples.push(plan::parse(&bytes).map_err(|e| format!("{label}: {e}"))?);
+        let sample = plan::parse(&bytes).map_err(|e| format!("{label}: {e}"))?;
+        *remaining_nodes = remaining_nodes
+            .checked_sub(sample.node_count())
+            .ok_or("combined plans exceed 65,536 nodes")?;
+        samples.push(sample);
     }
     Ok(samples)
 }
@@ -128,8 +133,13 @@ fn run() -> Result<bool, String> {
     }
     let mut remaining = MAX_TOTAL_BYTES;
     let mut distinct = BTreeSet::new();
-    let before = read_samples(&before, "before", &mut remaining, &mut distinct)?;
-    let after = read_samples(&after, "after", &mut remaining, &mut distinct)?;
+    let mut remaining_nodes = MAX_TOTAL_NODES;
+    let before = read_samples(
+        &before, "before", &mut remaining, &mut distinct, &mut remaining_nodes,
+    )?;
+    let after = read_samples(
+        &after, "after", &mut remaining, &mut distinct, &mut remaining_nodes,
+    )?;
     let report = compare(&before, &after, &budget)?;
     let text = if json {
         report.to_string()

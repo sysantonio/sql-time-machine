@@ -1,6 +1,6 @@
 [package]
 name = "sql-time-machine"
-version = "0.5.0"
+version = "0.5.1"
 edition = "2021"
 description = "Compare saved PostgreSQL plans and enforce query regression budgets offline."
 repository = "https://github.com/sysantonio/sql-time-machine"

@@ -176,7 +176,7 @@ impl Sample {
                 self.measured_nodes += 1;
                 let low = plan.min(rows);
                 let high = plan.max(rows);
-                let ratio = (low > 0.0).then(|| high / low);
+                let ratio = (low > 0.0).then(|| high / low).filter(|v| v.is_finite());
                 if high > 0.0 && (low == 0.0 || high >= 10.0 * low) {
                     self.row_errors.push(json!({
                         "node": kind,
@@ -197,6 +197,11 @@ impl Sample {
             }
         }
         Ok(())
+    }
+
+    /// Number of analyzed nodes, including nodes outside display evidence.
+    pub fn node_count(&self) -> usize {
+        self.nodes
     }
 
     pub(crate) fn blocks(&self, key: &str) -> Option<u64> {
