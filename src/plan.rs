@@ -216,7 +216,11 @@ impl Sample {
     }
 
     pub(crate) fn report_scans(&self, after: &Sample, redact: bool) -> Vec<Value> {
-        compare_scans(std::slice::from_ref(self), std::slice::from_ref(after), redact)
+        compare_scans(
+            std::slice::from_ref(self),
+            std::slice::from_ref(after),
+            redact,
+        )
     }
 }
 

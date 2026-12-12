@@ -140,10 +140,7 @@ pub fn human(report: &Value) -> String {
         writeln!(
             out,
             "\nCheck access path for {label}   {} -> {} (sequential in {}/{} candidate runs)",
-            scan["before"],
-            scan["after"],
-            scan["after_sequential_runs"],
-            scan["after_total_runs"]
+            scan["before"], scan["after"], scan["after_sequential_runs"], scan["after_total_runs"]
         )
         .unwrap();
     }

@@ -47,10 +47,16 @@ fn intermittent_regression_outside_the_median_sample_blocks() {
 fn existing_sequential_access_or_unexecuted_candidate_is_not_new_regression() {
     let before = [scan(1, "Index Scan", 1), scan(2, "Seq Scan", 1)];
     let after = [scan(1, "Seq Scan", 1)];
-    assert_eq!(compare(&before, &after, &strict()).unwrap()["failed"], false);
+    assert_eq!(
+        compare(&before, &after, &strict()).unwrap()["failed"],
+        false
+    );
     let before = [scan(1, "Index Scan", 1)];
     let after = [scan(1, "Seq Scan", 0)];
-    assert_eq!(compare(&before, &after, &strict()).unwrap()["failed"], false);
+    assert_eq!(
+        compare(&before, &after, &strict()).unwrap()["failed"],
+        false
+    );
 }
 
 #[test]
@@ -63,7 +69,10 @@ fn rejects_duplicate_keys_at_any_depth_and_escaped_equivalents() {
     ] {
         assert!(parse(input.as_bytes()).is_err());
     }
-    assert!(parse(br#"{"Execution Time":1,"Plan":{"Node Type":"Result","Plans":[{"Node Type":"Result"}]}}"#).is_ok());
+    assert!(parse(
+        br#"{"Execution Time":1,"Plan":{"Node Type":"Result","Plans":[{"Node Type":"Result"}]}}"#
+    )
+    .is_ok());
 }
 
 #[test]
