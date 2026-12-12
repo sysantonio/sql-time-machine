@@ -131,6 +131,17 @@ pub fn human(report: &Value) -> String {
             .unwrap();
         }
     }
+    if let Some(advice) = report["recommendations"].as_array() {
+        for item in advice {
+            writeln!(
+                out,
+                "  Advice [{}]: {}",
+                item["code"].as_str().unwrap_or("unknown"),
+                item["message"].as_str().unwrap_or("")
+            )
+            .unwrap();
+        }
+    }
     for scan in report["scan_changes"].as_array().unwrap() {
         let label = if report["redacted"] == true {
             "(redacted)".into()

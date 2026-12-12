@@ -1,5 +1,11 @@
 # Changelog
 
+## 0.5.0
+
+- Add nearest-rank p95 and evidence-based, redacted investigation recommendations.
+- Keep recommendations advisory and preserve the v1 JSON gate contract.
+- Tail advice requires at least 20 measurements on each side.
+
 ## 0.4.0
 
 - Add bounded, redacted plan-tree evidence for side-by-side browser visualization.

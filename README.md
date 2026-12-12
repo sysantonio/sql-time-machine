@@ -147,3 +147,7 @@ See the [v0.3.0 release notes](RELEASE_NOTES_0.3.0.md) for changed comparison se
 ## v0.4 visual plan evidence
 
 The JSON report includes `before.plan.tree` and `after.plan.tree`: up to 128 preorder nodes with IDs, parent IDs, allowlisted operation names, per-loop row counts and loops. `tree_truncated` indicates display truncation; the comparison still analyzes every supported node. The representative trees illustrate structure, not a proof of node equivalence or causal attribution. No relation, alias, filter or expression is included in these tree fields, even in an unredacted report. View them in the [SQL Change Review browser](https://sysantonio.github.io/migration-guard/).
+
+## v0.5 recommendations
+
+Reports include `recommendations` with stable codes, priority and fixed investigation guidance. They are derived from measured access changes, budget failures, sample counts, representative row-estimation errors and observed p95. The p95 is nearest-rank; tail advice requires at least 20 samples per side and does not change the median-based gate. Advice is not a generated SQL fix or evidence of causation. Validate any change in an isolated rehearsal. The redacted fields can be used by a coding agent without revealing raw plan expressions.

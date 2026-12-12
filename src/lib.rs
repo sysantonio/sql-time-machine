@@ -1,6 +1,7 @@
 //! Offline comparison of PostgreSQL EXPLAIN (ANALYZE, BUFFERS, FORMAT JSON) files.
 #[cfg(target_arch = "wasm32")]
 mod browser;
+mod advice;
 pub mod plan;
 mod strict_json;
 
@@ -102,6 +103,7 @@ fn group(samples: &[Sample], redact: bool) -> Result<Group, String> {
         "samples": samples.len(),
         "median_ms": center,
         "mad_ms": mad,
+        "p95_ms": times[(95 * times.len()).div_ceil(100) - 1],
         "min_ms": times[0],
         "max_ms": times[times.len() - 1],
         "median_shared_read": reads,
@@ -189,6 +191,8 @@ pub fn compare(before: &[Sample], after: &[Sample], budget: &Budget) -> Result<V
         reasons.push("scan_change");
     }
 
+    let recommendations = advice::recommend(&before.summary, &after.summary, &scans, &reasons, budget);
+
     Ok(json!({
         "schema_version": 1,
         "tool_version": env!("CARGO_PKG_VERSION"),
@@ -211,5 +215,6 @@ pub fn compare(before: &[Sample], after: &[Sample], budget: &Budget) -> Result<V
         "scan_changes": scans,
         "failed": !reasons.is_empty(),
         "reasons": reasons,
+        "recommendations": recommendations,
     }))
 }
