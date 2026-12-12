@@ -135,10 +135,18 @@ fn run() -> Result<bool, String> {
     let mut distinct = BTreeSet::new();
     let mut remaining_nodes = MAX_TOTAL_NODES;
     let before = read_samples(
-        &before, "before", &mut remaining, &mut distinct, &mut remaining_nodes,
+        &before,
+        "before",
+        &mut remaining,
+        &mut distinct,
+        &mut remaining_nodes,
     )?;
     let after = read_samples(
-        &after, "after", &mut remaining, &mut distinct, &mut remaining_nodes,
+        &after,
+        "after",
+        &mut remaining,
+        &mut distinct,
+        &mut remaining_nodes,
     )?;
     let report = compare(&before, &after, &budget)?;
     let text = if json {

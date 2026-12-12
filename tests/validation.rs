@@ -2,9 +2,7 @@ use serde_json::json;
 use sql_time_machine::{compare, plan::parse, Budget};
 
 fn wide_plan(n: usize) -> Vec<u8> {
-    let children: Vec<_> = (0..n - 1)
-        .map(|_| json!({"Node Type":"Result"}))
-        .collect();
+    let children: Vec<_> = (0..n - 1).map(|_| json!({"Node Type":"Result"})).collect();
     json!({"Execution Time": 1.0, "Plan": {"Node Type": "Append", "Plans": children}})
         .to_string()
         .into_bytes()

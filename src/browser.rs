@@ -28,7 +28,14 @@ fn evaluate(raw: &[u8]) -> Result<Value, String> {
     let v = crate::strict_json::parse(raw).map_err(|_| "invalid request")?;
     let object = v.as_object().ok_or("expected a request object")?;
     const FIELDS: &[&str] = &[
-        "before", "after", "max_percent", "min_ms", "reads", "writes", "minimum", "scan",
+        "before",
+        "after",
+        "max_percent",
+        "min_ms",
+        "reads",
+        "writes",
+        "minimum",
+        "scan",
     ];
     if object.keys().any(|k| !FIELDS.contains(&k.as_str())) {
         return Err("unknown request field".into());
