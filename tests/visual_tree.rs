@@ -23,7 +23,7 @@ fn tree_preserves_parent_relationships_without_identifiers() {
     assert_eq!(tree[1]["parent"], 0);
     assert_eq!(tree[3]["parent"], 2);
     assert_eq!(tree[3]["kind"], "Other");
-    assert_eq!(tree[1]["actual_rows"], 100);
+    assert_eq!(tree[1]["actual_rows"].as_f64(), Some(100.0));
     assert!(!tree.to_string().contains("private"));
     assert_eq!(report["tree_truncated"], false);
 }
