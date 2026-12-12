@@ -96,7 +96,7 @@ jobs:
           if-no-files-found: error
           retention-days: 14
 
-  publish-v030:
+  publish-v040:
     if: github.event_name == 'push' && github.ref == 'refs/heads/main'
     needs: [test, wasm, package]
     runs-on: ubuntu-latest
@@ -104,7 +104,7 @@ jobs:
     permissions:
       contents: write
     concurrency:
-      group: sql-time-machine-release-v030
+      group: sql-time-machine-release-v040
       cancel-in-progress: false
     steps:
       - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7
@@ -117,11 +117,11 @@ jobs:
         run: |
           set -euo pipefail
           version=$(python3 -c 'import tomllib; print(tomllib.load(open("Cargo.toml","rb"))["package"]["version"])')
-          if [ "$version" != "0.3.0" ] || gh release view v0.3.0 --repo "$GITHUB_REPOSITORY" >/dev/null 2>&1; then
+          if [ "$version" != "0.4.0" ] || gh release view v0.4.0 --repo "$GITHUB_REPOSITORY" >/dev/null 2>&1; then
             echo "publish=false" >> "$GITHUB_OUTPUT"
             exit 0
           fi
-          tag=$(git ls-remote --tags "https://github.com/$GITHUB_REPOSITORY.git" refs/tags/v0.3.0 | cut -f1)
+          tag=$(git ls-remote --tags "https://github.com/$GITHUB_REPOSITORY.git" refs/tags/v0.4.0 | cut -f1)
           test -z "$tag" || test "$tag" = "$GITHUB_SHA"
           echo "publish=true" >> "$GITHUB_OUTPUT"
       - uses: actions/download-artifact@9000827ccba6bdab643e8b6fd33ac0654aef8333 # v8
@@ -139,12 +139,12 @@ jobs:
           set -euo pipefail
           assets=()
           for platform in linux-x86_64 macos-arm64 windows-x86_64; do
-            file="sql-time-machine-0.3.0-$platform.zip"
+            file="sql-time-machine-0.4.0-$platform.zip"
             read -r hash filename < "$file.sha256"
             test "$filename" = "$file"
             test "${#hash}" = 64
             sha256sum --strict -c "$file.sha256"
             assets+=("$file" "$file.sha256")
           done
-          gh release create v0.3.0 "${assets[@]}" --repo "$GITHUB_REPOSITORY" \
-            --target "$GITHUB_SHA" --title "SQL Time Machine v0.3.0" --notes-file ../RELEASE_NOTES_0.3.0.md
+          gh release create v0.4.0 "${assets[@]}" --repo "$GITHUB_REPOSITORY" \
+            --target "$GITHUB_SHA" --title "SQL Time Machine v0.4.0" --notes-file ../RELEASE_NOTES_0.4.0.md

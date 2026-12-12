@@ -143,3 +143,7 @@ Scan regression checks use every supplied plan, not just the median-time represe
 The native CLI rejects reuse of the same canonical file path within or across groups (including relative aliases and symlinks). It cannot verify capture provenance or detect all copies/hard links; independent workloads are the caller's responsibility. The library/WASM interface compares supplied values and cannot verify file identity.
 
 See the [v0.3.0 release notes](RELEASE_NOTES_0.3.0.md) for changed comparison semantics and supported platforms. Download verified archives from the Releases page; compare the accompanying SHA-256 checksum before running a binary.
+
+## v0.4 visual plan evidence
+
+The JSON report includes `before.plan.tree` and `after.plan.tree`: up to 128 preorder nodes with IDs, parent IDs, allowlisted operation names, per-loop row counts and loops. `tree_truncated` indicates display truncation; the comparison still analyzes every supported node. The representative trees illustrate structure, not a proof of node equivalence or causal attribution. No relation, alias, filter or expression is included in these tree fields, even in an unredacted report. View them in the [SQL Change Review browser](https://sysantonio.github.io/migration-guard/).
