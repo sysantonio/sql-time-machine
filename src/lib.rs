@@ -1,7 +1,7 @@
 //! Offline comparison of PostgreSQL EXPLAIN (ANALYZE, BUFFERS, FORMAT JSON) files.
+mod advice;
 #[cfg(target_arch = "wasm32")]
 mod browser;
-mod advice;
 pub mod plan;
 mod strict_json;
 
@@ -191,7 +191,8 @@ pub fn compare(before: &[Sample], after: &[Sample], budget: &Budget) -> Result<V
         reasons.push("scan_change");
     }
 
-    let recommendations = advice::recommend(&before.summary, &after.summary, &scans, &reasons, budget);
+    let recommendations =
+        advice::recommend(&before.summary, &after.summary, &scans, &reasons, budget);
 
     Ok(json!({
         "schema_version": 1,
