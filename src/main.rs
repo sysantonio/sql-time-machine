@@ -41,7 +41,9 @@ fn read_samples(
         let label = format!("{side} sample {}", index + 1);
         let canonical = fs::canonicalize(path).map_err(|e| format!("{label}: {e}"))?;
         if !distinct.insert(canonical.clone()) {
-            return Err(format!("{label}: repeated plan file; capture independent runs"));
+            return Err(format!(
+                "{label}: repeated plan file; capture independent runs"
+            ));
         }
         let meta = fs::metadata(&canonical).map_err(|e| format!("{label}: {e}"))?;
         if !meta.is_file() {
