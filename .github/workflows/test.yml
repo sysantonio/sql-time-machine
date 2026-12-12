@@ -21,11 +21,8 @@ jobs:
         with:
           persist-credentials: false
       - run: rustup default stable
-      - name: Check formatting
-        run: |
-          cargo fmt --all
-          echo "FORMATTING=$(git diff -- '*.rs' | base64 -w0)"
-      - run: cargo clippy --locked --all-targets
+      - run: cargo fmt --all --check
+      - run: cargo clippy --locked --all-targets -- -D warnings
       - run: cargo test --locked
       - name: Compare actual PostgreSQL plans, independent of runner timing
         env:

@@ -30,7 +30,11 @@ fn reason(code: &str) -> &str {
 
 pub fn human(report: &Value) -> String {
     let mut out = String::new();
-    let status = if report["failed"] == true { "FAIL" } else { "PASS" };
+    let status = if report["failed"] == true {
+        "FAIL"
+    } else {
+        "PASS"
+    };
     let percent = report["delta_percent"]
         .as_f64()
         .map(|v| format!("{v:+.1}%"))
@@ -54,10 +58,23 @@ pub fn human(report: &Value) -> String {
     )
     .unwrap();
     for (label, median, delta, limit) in [
-        ("Shared reads", "median_shared_read", "delta_read_blocks", "max_read_blocks_increase"),
-        ("Temp writes", "median_temp_written", "delta_temp_blocks", "max_temp_blocks_increase"),
+        (
+            "Shared reads",
+            "median_shared_read",
+            "delta_read_blocks",
+            "max_read_blocks_increase",
+        ),
+        (
+            "Temp writes",
+            "median_temp_written",
+            "delta_temp_blocks",
+            "max_temp_blocks_increase",
+        ),
     ] {
-        let cap = budget[limit].as_u64().map(|n| format!("   limit +{n}")).unwrap_or_default();
+        let cap = budget[limit]
+            .as_u64()
+            .map(|n| format!("   limit +{n}"))
+            .unwrap_or_default();
         writeln!(
             out,
             "{label}   {} -> {} blocks   change {}{cap}",
@@ -89,7 +106,8 @@ pub fn human(report: &Value) -> String {
             blocks(&counters["shared_read"]),
             blocks(&counters["temp_read"]),
             blocks(&counters["temp_written"])
-        ).unwrap();
+        )
+        .unwrap();
         writeln!(
             out,
             "  Row estimates checked {}/{} nodes",
@@ -104,9 +122,13 @@ pub fn human(report: &Value) -> String {
             writeln!(
                 out,
                 "  {}{label}   rows/loop estimated {} actual {}   loops {}   q-error {}",
-                error["node"], error["estimated_per_loop"], error["actual_per_loop"],
-                error["loops"], display(&error["q_error"])
-            ).unwrap();
+                error["node"],
+                error["estimated_per_loop"],
+                error["actual_per_loop"],
+                error["loops"],
+                display(&error["q_error"])
+            )
+            .unwrap();
         }
     }
     for scan in report["scan_changes"].as_array().unwrap() {
@@ -115,7 +137,12 @@ pub fn human(report: &Value) -> String {
         } else {
             format!("{} (alias {})", scan["relation"], scan["alias"])
         };
-        writeln!(out, "\nCheck access path for {label}   {} -> {}", scan["before"], scan["after"]).unwrap();
+        writeln!(
+            out,
+            "\nCheck access path for {label}   {} -> {}",
+            scan["before"], scan["after"]
+        )
+        .unwrap();
     }
     out
 }

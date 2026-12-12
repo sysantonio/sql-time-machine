@@ -2,7 +2,7 @@
 
 [![PostgreSQL and cross-platform checks](https://github.com/sysantonio/sql-time-machine/actions/workflows/test.yml/badge.svg)](https://github.com/sysantonio/sql-time-machine/actions/workflows/test.yml)
 
-[Calibration guide](docs/budgets.md) · [Builds](https://github.com/sysantonio/sql-time-machine/actions/workflows/test.yml) · [Migration Guard](https://github.com/sysantonio/migration-guard)
+[Try the browser edition](https://sysantonio.github.io/migration-guard/) · [Download](https://github.com/sysantonio/sql-time-machine/releases) · [Calibration guide](docs/budgets.md) · [Builds](https://github.com/sysantonio/sql-time-machine/actions/workflows/test.yml) · [Migration Guard](https://github.com/sysantonio/migration-guard)
 
 **Catch a slow PostgreSQL query before merging a change.** Compare saved
 `EXPLAIN ANALYZE` plans, set a latency budget and see which tables changed

@@ -12,12 +12,15 @@ fn sample(ms: f64, plan: Value) -> Sample {
 }
 
 fn measured(ms: f64, reads: u64, writes: u64) -> Sample {
-    sample(ms, json!({
-        "Node Type": "Result",
-        "Shared Read Blocks": reads,
-        "Temp Written Blocks": writes,
-        "Temp Read Blocks": 777
-    }))
+    sample(
+        ms,
+        json!({
+            "Node Type": "Result",
+            "Shared Read Blocks": reads,
+            "Temp Written Blocks": writes,
+            "Temp Read Blocks": 777
+        }),
+    )
 }
 
 fn strict() -> Budget {
@@ -30,8 +33,16 @@ fn strict() -> Budget {
 
 #[test]
 fn block_medians_are_independent_of_timing_and_resist_single_outliers() {
-    let a = [measured(1.0, 4, 8), measured(2.0, 1000, 1000), measured(3.0, 6, 9)];
-    let b = [measured(2.0, 8, 15), measured(3.0, 10, 16), measured(40.0, 8, 15)];
+    let a = [
+        measured(1.0, 4, 8),
+        measured(2.0, 1000, 1000),
+        measured(3.0, 6, 9),
+    ];
+    let b = [
+        measured(2.0, 8, 15),
+        measured(3.0, 10, 16),
+        measured(40.0, 8, 15),
+    ];
     let report = compare(&a, &b, &strict()).unwrap();
     assert_eq!(report["schema_version"], 1);
     assert_eq!(report["tool_version"], env!("CARGO_PKG_VERSION"));
@@ -41,7 +52,10 @@ fn block_medians_are_independent_of_timing_and_resist_single_outliers() {
     assert_eq!(report["delta_read_blocks"], 2.0);
     assert_eq!(report["delta_temp_blocks"], 6.0);
     assert_eq!(report["timing_failed"], false);
-    assert_eq!(report["reasons"], json!(["shared_read_increase", "temp_written_increase"]));
+    assert_eq!(
+        report["reasons"],
+        json!(["shared_read_increase", "temp_written_increase"])
+    );
 }
 
 #[test]
@@ -63,7 +77,10 @@ fn equality_passes_and_half_block_changes_do_not_round_down() {
 
 #[test]
 fn requesting_a_missing_counter_blocks_even_if_representative_has_it() {
-    let a = [measured(2.0, 2, 1), sample(3.0, json!({"Node Type":"Result"}))];
+    let a = [
+        measured(2.0, 2, 1),
+        sample(3.0, json!({"Node Type":"Result"})),
+    ];
     let b = [measured(2.0, 2, 1)];
     let open = compare(&a, &b, &Budget::default()).unwrap();
     assert_eq!(open["failed"], false);
@@ -71,33 +88,60 @@ fn requesting_a_missing_counter_blocks_even_if_representative_has_it() {
     assert!(open["delta_temp_blocks"].is_null());
     let closed = compare(&a, &b, &strict()).unwrap();
     assert_eq!(closed["failed"], true);
-    assert_eq!(closed["reasons"], json!(["shared_read_missing", "temp_written_missing"]));
+    assert_eq!(
+        closed["reasons"],
+        json!(["shared_read_missing", "temp_written_missing"])
+    );
 }
 
 #[test]
 fn report_collects_all_failures_in_stable_order() {
     let old = [parse(include_bytes!("../examples/before.json")).unwrap()];
     let new = [parse(include_bytes!("../examples/after.json")).unwrap()];
-    let budget = Budget { min_samples: 2, fail_on_scan: true, ..strict() };
+    let budget = Budget {
+        min_samples: 2,
+        fail_on_scan: true,
+        ..strict()
+    };
     let report = compare(&old, &new, &budget).unwrap();
-    assert_eq!(report["reasons"], json!([
-        "insufficient_samples", "timing", "shared_read_increase", "scan_change"
-    ]));
+    assert_eq!(
+        report["reasons"],
+        json!([
+            "insufficient_samples",
+            "timing",
+            "shared_read_increase",
+            "scan_change"
+        ])
+    );
 }
 
 #[test]
 fn redaction_keeps_findings_but_omits_identifiers_and_custom_labels() {
-    let make = |kind: &str| sample(3.0, json!({
-        "Node Type": "tenant_private_extension",
-        "Plans": [{
-            "Node Type": kind, "Schema": "private_schema", "Relation Name": "private_table",
-            "Alias": "private_alias", "Plan Rows": 15, "Actual Rows": 1, "Actual Loops": 2,
-            "Filter": "private_literal"
-        }]
-    }));
+    let make = |kind: &str| {
+        sample(
+            3.0,
+            json!({
+                "Node Type": "tenant_private_extension",
+                "Plans": [{
+                    "Node Type": kind, "Schema": "private_schema", "Relation Name": "private_table",
+                    "Alias": "private_alias", "Plan Rows": 15, "Actual Rows": 1, "Actual Loops": 2,
+                    "Filter": "private_literal"
+                }]
+            }),
+        )
+    };
     let a = [make("Index Scan")];
     let b = [make("Seq Scan")];
-    let report = compare(&a, &b, &Budget { redact: true, fail_on_scan: true, ..strict() }).unwrap();
+    let report = compare(
+        &a,
+        &b,
+        &Budget {
+            redact: true,
+            fail_on_scan: true,
+            ..strict()
+        },
+    )
+    .unwrap();
     assert!(!report.to_string().contains("private"));
     assert_eq!(report["redacted"], true);
     assert!(report["scan_changes"][0].get("relation").is_none());
@@ -120,17 +164,28 @@ fn input_and_policy_limits_return_errors() {
         assert!(parse(doc.to_string().as_bytes()).is_err());
     }
     for count in [0, MAX_SAMPLES + 1] {
-        let budget = Budget { min_samples: count, ..strict() };
+        let budget = Budget {
+            min_samples: count,
+            ..strict()
+        };
         assert!(budget.validate().is_err());
     }
-    let budget = Budget { max_read_blocks_increase: Some(MAX_BLOCKS + 1), ..strict() };
+    let budget = Budget {
+        max_read_blocks_increase: Some(MAX_BLOCKS + 1),
+        ..strict()
+    };
     assert!(budget.validate().is_err());
 }
 
 fn cli(args: &[&str]) -> Output {
     Command::new(env!("CARGO_BIN_EXE_sql-time-machine"))
         .current_dir(env!("CARGO_MANIFEST_DIR"))
-        .args(["--before", "examples/before.json", "--after", "examples/after.json"])
+        .args([
+            "--before",
+            "examples/before.json",
+            "--after",
+            "examples/after.json",
+        ])
         .args(args)
         .output()
         .unwrap()
@@ -138,14 +193,26 @@ fn cli(args: &[&str]) -> Output {
 
 #[test]
 fn cli_redacts_human_and_machine_reports_and_enforces_read_delta() {
-    let result = cli(&["--redact", "--min-ms", "100", "--max-read-blocks-increase", "4386"]);
+    let result = cli(&[
+        "--redact",
+        "--min-ms",
+        "100",
+        "--max-read-blocks-increase",
+        "4386",
+    ]);
     assert_eq!(result.status.code(), Some(1));
     let text = String::from_utf8(result.stdout).unwrap();
     assert!(!text.contains("orders"));
     assert!(text.contains("4387"));
     let ok = cli(&[
-        "--json", "--redact", "--min-ms", "100", "--max-read-blocks-increase", "4387",
-        "--max-temp-blocks-increase", "0",
+        "--json",
+        "--redact",
+        "--min-ms",
+        "100",
+        "--max-read-blocks-increase",
+        "4387",
+        "--max-temp-blocks-increase",
+        "0",
     ]);
     assert!(ok.status.success());
     let report: Value = serde_json::from_slice(&ok.stdout).unwrap();
