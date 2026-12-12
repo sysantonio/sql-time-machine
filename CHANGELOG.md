@@ -1,6 +1,6 @@
 # Changelog
 
-## 0.3.0 (candidate)
+## 0.3.0
 
 - Compare scan access across all supplied runs and include frequency evidence.
 - Reject ambiguous duplicate JSON keys at every depth.
