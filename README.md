@@ -139,3 +139,5 @@ comparable statements and protecting the files.
 ## v0.3 candidate: stronger evidence
 
 Scan regression checks use every supplied plan, not just the median-time representative. When the observed baseline uses indexed-only access and any candidate run uses sequential-only access for the same relation and alias, the report includes the number of affected runs. `--fail-on-scan` blocks that regression even if the median time is unchanged. Existing mixed/ sequential baseline access and unexecuted nodes are not new regressions. Use comparable repeated workloads; this is observed evidence, not proof of causation. Duplicate JSON object keys (including escaped equivalents) are rejected. No plan is executed by this tool.
+
+The native CLI rejects reuse of the same canonical file path within or across groups (including relative aliases and symlinks). It cannot verify capture provenance or detect all copies/hard links; independent workloads are the caller's responsibility. The library/WASM interface compares supplied values and cannot verify file identity.
