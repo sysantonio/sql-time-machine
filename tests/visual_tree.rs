@@ -30,9 +30,7 @@ fn tree_preserves_parent_relationships_without_identifiers() {
 
 #[test]
 fn truncation_limits_display_only_not_analysis() {
-    let children: Vec<_> = (0..140)
-        .map(|_| json!({"Node Type": "Result"}))
-        .collect();
+    let children: Vec<_> = (0..140).map(|_| json!({"Node Type": "Result"})).collect();
     let plan = parse(
         json!({"Execution Time":1,"Plan":{"Node Type":"Append","Plans":children}})
             .to_string()
